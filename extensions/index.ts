@@ -34,6 +34,19 @@ import { Type } from "typebox";
 // Shared helpers
 // ===========================================================================
 
+// Models often draft what they want the user to read in thinking, then call
+// the tool with no text block, so the user never sees it. A `context` param
+// gives that prose a home the user does see (rendered in the tool call).
+const CONTEXT_DESCRIPTION =
+	"What the user needs to read before answering: findings, the plan, trade-offs. Shown above the question. The user doesn't read your thinking, so anything they need goes here or in visible text before the call.";
+const ContextSchema = Type.Optional(Type.String({ description: CONTEXT_DESCRIPTION }));
+const CONTEXT_GUIDELINE =
+	"Before calling question or questionnaire, put what the user needs to know (what you found, what you'd do, why) in its `context` param or in visible text. Never leave it only in your thinking.";
+
+function withContext(text: string, context: unknown, theme: { fg: (c: any, t: string) => string }): string {
+	return typeof context === "string" && context.trim() ? `${theme.fg("text", context.trim())}\n\n${text}` : text;
+}
+
 /** Render helper shared by both tools: word-wrap a string with an ANSI prefix. */
 function makeWrappers(renderWidth: number, clickRows: ReturnType<typeof createClickRows>) {
 	function addWrapped(lines: string[], text: string) {
@@ -109,6 +122,7 @@ const OptionSchema = Type.Object({
 });
 
 const QuestionParams = Type.Object({
+	context: ContextSchema,
 	question: Type.String({ description: "The question to ask the user" }),
 	options: Type.Array(OptionSchema, { description: "Options for the user to choose from" }),
 });
@@ -166,6 +180,7 @@ const QuestionSchema = Type.Object({
 });
 
 const QuestionnaireParams = Type.Object({
+	context: ContextSchema,
 	questions: Type.Array(QuestionSchema, { description: "Questions to ask the user" }),
 });
 
@@ -191,6 +206,7 @@ export default function (pi: ExtensionAPI) {
 		label: "Question",
 		description:
 			"Ask the user a question and let them pick from options. Use when you need user input to proceed.",
+		promptGuidelines: [CONTEXT_GUIDELINE],
 		parameters: QuestionParams,
 		executionMode: "sequential",
 
@@ -407,7 +423,7 @@ export default function (pi: ExtensionAPI) {
 				const numbered = [...labels, "Type something."].map((o, i) => `${i + 1}. ${o}`);
 				text += `\n${theme.fg("dim", `  Options: ${numbered.join(", ")}`)}`;
 			}
-			return new Text(text, 0, 0);
+			return new Text(withContext(text, args.context, theme), 0, 0);
 		},
 
 		renderResult(result, _options, theme, _context) {
@@ -441,6 +457,7 @@ export default function (pi: ExtensionAPI) {
 		label: "Questionnaire",
 		description:
 			"Ask the user one or more questions. Use for clarifying requirements, getting preferences, or confirming decisions. For single questions, shows a simple option list. For multiple questions, shows a tab-based interface.",
+		promptGuidelines: [CONTEXT_GUIDELINE],
 		parameters: QuestionnaireParams,
 
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -818,7 +835,7 @@ export default function (pi: ExtensionAPI) {
 			if (labels) {
 				text += theme.fg("dim", ` (${labels})`);
 			}
-			return new Text(text, 0, 0);
+			return new Text(withContext(text, args.context, theme), 0, 0);
 		},
 
 		renderResult(result, _options, theme, _context) {

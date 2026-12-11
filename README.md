@@ -57,6 +57,7 @@ Parameters:
 |---|---|---|
 | `question` | `string` | The question to ask |
 | `options` | `Array<{ label, description? }>` | Options to choose from |
+| `context` | `string?` | What the user should read first, shown above the question |
 
 The option list always ends with a `Type something.` entry so the user can
 answer outside the offered options. Keys: **↑↓** navigate · **Enter** select ·
@@ -71,6 +72,7 @@ Parameters:
 | Field | Type | Description |
 |---|---|---|
 | `questions` | `Array<Question>` | Questions to ask |
+| `context` | `string?` | What the user should read first, shown above the questions |
 
 Each `Question`:
 
